@@ -10,9 +10,6 @@ import os
 import time
 import sys
 from datetime import datetime, timedelta
-from tkcalendar import DateEntry
-from feishu_api import FeishuAPI
-from processor import DataProcessor
 
 try:
     import windnd
@@ -58,12 +55,13 @@ class App(ctk.CTk):
         super().__init__()
 
         self.title("飞书匹配助手 v6.0")
-        self.geometry("1000x900")
+        self.geometry("900x750")
 
         ctk.set_appearance_mode("light")
         self.configure(fg_color="#FFFFFF")
 
         self.file_path = ""
+        self.stop_event = threading.Event()
         self.setup_ui()
         self.load_user_settings()
 
@@ -71,9 +69,10 @@ class App(ctk.CTk):
             windnd.hook_dropfiles(self, self.on_file_drop)
 
     def setup_ui(self):
+        from tkcalendar import DateEntry
         self.sidebar = ctk.CTkFrame(
             self,
-            width=340,
+            width=280,
             corner_radius=0,
             fg_color="#FBFBFB",
             border_width=1,
@@ -84,9 +83,9 @@ class App(ctk.CTk):
         ctk.CTkLabel(
             self.sidebar,
             text="📋 任务配置",
-            font=("微软雅黑", 18, "bold"),
+            font=("微软雅黑", 16, "bold"),
             text_color="#333",
-        ).pack(pady=20)
+        ).pack(pady=10)
 
         self.create_lbl("1. 选择目标群组")
         self.group_menu = ctk.CTkOptionMenu(
@@ -95,53 +94,59 @@ class App(ctk.CTk):
             fg_color="#FFF",
             text_color="#333",
             button_color="#E0E0E0",
+            height=28,
         )
-        self.group_menu.pack(fill="x", padx=25, pady=5)
+        self.group_menu.pack(fill="x", padx=20, pady=2)
 
         self.create_lbl("2. 查找列 (Excel表头名)")
         self.search_col_entry = ctk.CTkEntry(
-            self.sidebar, placeholder_text="例如: 客户名", fg_color="#FFF"
+            self.sidebar, placeholder_text="例如: 客户名", fg_color="#FFF", height=28
         )
-        self.search_col_entry.pack(fill="x", padx=25, pady=5)
+        self.search_col_entry.pack(fill="x", padx=20, pady=2)
 
         self.create_lbl("3. 比对列 (Excel表头名)")
         self.match_cols_entry = ctk.CTkEntry(
-            self.sidebar, placeholder_text="例如: 手机号", fg_color="#FFF"
+            self.sidebar, placeholder_text="例如: 手机号", fg_color="#FFF", height=28
         )
-        self.match_cols_entry.pack(fill="x", padx=25, pady=5)
+        self.match_cols_entry.pack(fill="x", padx=20, pady=2)
 
         self.create_lbl("4. 过滤词")
         self.filter_kw_entry = ctk.CTkEntry(
-            self.sidebar, placeholder_text="例如: 成功", fg_color="#FFF"
+            self.sidebar, placeholder_text="例如: 成功", fg_color="#FFF", height=28
         )
-        self.filter_kw_entry.pack(fill="x", padx=25, pady=5)
+        self.filter_kw_entry.pack(fill="x", padx=20, pady=2)
+
+        checkbox_frame = ctk.CTkFrame(self.sidebar, fg_color="transparent")
+        checkbox_frame.pack(fill="x", padx=20, pady=5)
 
         self.regex_var = ctk.BooleanVar(value=True)
         ctk.CTkCheckBox(
-            self.sidebar,
-            text="启用正则匹配",
+            checkbox_frame,
+            text="正则匹配",
             variable=self.regex_var,
             font=("微软雅黑", 11),
-        ).pack(padx=25, pady=2, anchor="w")
+            width=80,
+        ).pack(side="left")
 
         self.header_var = ctk.BooleanVar(value=True)
         ctk.CTkCheckBox(
-            self.sidebar,
-            text="跳过表格首行",
+            checkbox_frame,
+            text="跳过首行",
             variable=self.header_var,
             font=("微软雅黑", 11),
-        ).pack(padx=25, pady=2, anchor="w")
+            width=80,
+        ).pack(side="left")
 
         self.threshold_label = self.create_lbl("5. 匹配精准度 (阈值): 85")
         self.threshold_slider = ctk.CTkSlider(
-            self.sidebar, from_=0, to=100, command=self.update_threshold_label
+            self.sidebar, from_=0, to=100, command=self.update_threshold_label, height=16
         )
-        self.threshold_slider.pack(fill="x", padx=25, pady=5)
+        self.threshold_slider.pack(fill="x", padx=20, pady=2)
         self.threshold_slider.set(85)
 
         self.create_lbl("6. 时间范围")
         t_frame = ctk.CTkFrame(self.sidebar, fg_color="transparent")
-        t_frame.pack(fill="x", padx=20, pady=5)
+        t_frame.pack(fill="x", padx=15, pady=2)
         self.start_date = DateEntry(
             t_frame,
             width=11,
@@ -171,38 +176,54 @@ class App(ctk.CTk):
         self.file_zone = ctk.CTkButton(
             self.main_panel,
             text="📁 点击选择文件 或 拖入表格",
-            height=120,
+            height=80,
             fg_color="#F9F9F9",
             text_color="#333",
             border_width=1,
             border_color="#DDD",
             command=self.select_file,
         )
-        self.file_zone.pack(fill="x", padx=35, pady=35)
+        self.file_zone.pack(fill="x", padx=20, pady=20)
 
-        self.progress = ctk.CTkProgressBar(self.main_panel, height=10)
-        self.progress.pack(fill="x", padx=35, pady=0)
+        self.progress = ctk.CTkProgressBar(self.main_panel, height=8)
+        self.progress.pack(fill="x", padx=20, pady=0)
         self.progress.set(0)
 
         self.log_display = ctk.CTkTextbox(
-            self.main_panel, font=("Consolas", 11), border_width=1
+            self.main_panel, font=("Consolas", 10), border_width=1
         )
-        self.log_display.pack(fill="both", expand=True, padx=35, pady=25)
+        self.log_display.pack(fill="both", expand=True, padx=20, pady=15)
+
+        action_frame = ctk.CTkFrame(self.main_panel, fg_color="transparent")
+        action_frame.pack(fill="x", padx=20, pady=15)
 
         self.execute_btn = ctk.CTkButton(
-            self.main_panel,
+            action_frame,
             text="🚀 启动同步比对任务",
-            height=60,
-            font=("微软雅黑", 16, "bold"),
+            height=42,
+            font=("微软雅黑", 15, "bold"),
             command=self.start_task,
         )
-        self.execute_btn.pack(fill="x", padx=35, pady=35)
+        self.execute_btn.pack(side="left", fill="x", expand=True, padx=(0, 5))
+
+        self.stop_btn = ctk.CTkButton(
+            action_frame,
+            text="🛑 停止",
+            height=42,
+            width=80,
+            fg_color="#E74C3C",
+            hover_color="#C0392B",
+            font=("微软雅黑", 13, "bold"),
+            command=self.stop_task,
+            state="disabled",
+        )
+        self.stop_btn.pack(side="right")
 
     def create_lbl(self, text):
         l = ctk.CTkLabel(
             self.sidebar, text=text, font=("微软雅黑", 12, "bold"), text_color="#333"
         )
-        l.pack(anchor="w", padx=25, pady=(15, 0))
+        l.pack(anchor="w", padx=20, pady=(8, 0))
         return l
 
     def add_q_btn(self, parent, text, days):
@@ -272,10 +293,19 @@ class App(ctk.CTk):
             messagebox.showwarning("提示", "请选择表格文件")
             return
         self.save_user_settings()
+        self.stop_event.clear()
         self.execute_btn.configure(state="disabled", text="任务运行中...")
+        self.stop_btn.configure(state="normal")
         threading.Thread(target=self.run, daemon=True).start()
 
+    def stop_task(self):
+        self.stop_event.set()
+        self.log(">>> 正在请求停止任务...")
+        self.stop_btn.configure(state="disabled")
+
     def run(self):
+        from feishu_api import FeishuAPI
+        from processor import DataProcessor
         try:
             self.log(">>> 连接飞书并同步记录...")
             api = FeishuAPI(INTERNAL_APP_ID, INTERNAL_APP_SECRET)
@@ -322,8 +352,12 @@ class App(ctk.CTk):
             threshold = int(self.threshold_slider.get())
 
             cols, res, stats = DataProcessor.match_all_data(
-                df, s_cols, m_cols, messages, threshold, self.progress.set
+                df, s_cols, m_cols, messages, threshold, self.progress.set, self.stop_event
             )
+
+            if self.stop_event.is_set():
+                self.log(">>> 任务已由用户手动停止。")
+                return
 
             out_name = f"飞书精简结果_{datetime.now().strftime('%m%d_%H%M%S')}.xlsx"
             out_path = os.path.join(EXE_DIR, out_name)
@@ -340,6 +374,7 @@ class App(ctk.CTk):
             messagebox.showerror("错误", str(e))
         finally:
             self.execute_btn.configure(state="normal", text="🚀 启动同步比对任务")
+            self.stop_btn.configure(state="disabled")
 
 
 if __name__ == "__main__":

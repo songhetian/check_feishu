@@ -1,10 +1,9 @@
-import lark_oapi as lark
-from lark_oapi.api.im.v1 import *
 import json
 import time
 
 class FeishuAPI:
     def __init__(self, app_id, app_secret):
+        import lark_oapi as lark
         self.client = (
             lark.Client.builder()
             .app_id(app_id)
@@ -15,6 +14,7 @@ class FeishuAPI:
 
     def get_all_messages(self, container_id, container_id_type="chat", page_size=50, 
                          start_time=None, end_time=None, log_func=None, filter_keywords=None, is_regex=False):
+        from lark_oapi.api.im.v1 import ListMessageRequest
         import re
         messages = []
         page_token = None

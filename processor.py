@@ -1,10 +1,5 @@
-import pandas as pd
 import os
 import re
-from fuzzywuzzy import fuzz
-from openpyxl import Workbook
-from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
-from openpyxl.utils import get_column_letter
 
 class DataProcessor:
     @staticmethod
@@ -32,6 +27,7 @@ class DataProcessor:
 
     @staticmethod
     def read_file(file_path, skip_header=True):
+        import pandas as pd
         ext = os.path.splitext(file_path)[-1].lower()
         if ext == '.csv':
             try:
@@ -43,9 +39,15 @@ class DataProcessor:
         return df
 
     @staticmethod
-    def match_all_data(df, search_cols, match_cols, feishu_messages, threshold=80, progress_callback=None):
+    def match_all_data(df, search_cols, match_cols, feishu_messages, threshold=80, progress_callback=None, stop_event=None):
+        try:
+            from rapidfuzz import fuzz
+        except ImportError:
+            from fuzzywuzzy import fuzz
+            
         results = []
-        feishu_corpus = [m.strip() for m in feishu_messages if m]
+        # 去重并预处理消息源，减少比对次数
+        feishu_corpus = list(set(m.strip() for m in feishu_messages if m))
         target_threshold = int(threshold)
 
         try:
@@ -59,6 +61,10 @@ class DataProcessor:
         fail_count = 0
 
         for i, (idx, row) in enumerate(df.iterrows()):
+            # 检查停止信号
+            if stop_event and stop_event.is_set():
+                break
+                
             if progress_callback: progress_callback((i + 1) / total_rows)
 
             try:
@@ -73,6 +79,7 @@ class DataProcessor:
                     results.append(search_cell_values + match_cell_values + [0]*len(match_cols) + ["跳过", ""])
                     continue
 
+                # 性能优化：先通过简单的关键词过滤缩小范围
                 related_messages = [m for m in feishu_corpus if all(sv in m for sv in s_vals_cleaned)]
                 
                 if not related_messages:
@@ -88,8 +95,9 @@ class DataProcessor:
                     current_scores = []
                     for val_cleaned in m_vals_cleaned:
                         if not val_cleaned:
-                            current_scores.append(100)
+                            current_scores.append(100) # 空值默认匹配成功
                             continue
+                        # 使用 partial_ratio 匹配手机号或特定字段
                         score = fuzz.partial_ratio(val_cleaned, msg)
                         current_scores.append(int(score))
                     
@@ -99,8 +107,11 @@ class DataProcessor:
                         best_msg = msg
                         best_column_scores = current_scores
                     
-                    if all(s >= target_threshold for s in current_scores):
+                    # 提前终止：如果已经达到完美匹配，不需要再看后面的消息
+                    if all(s >= 100 for s in current_scores):
                         break
+                    # 如果已经达到用户设定的阈值，且是单条消息，也可以考虑提前终止
+                    # if all(s >= target_threshold for s in current_scores): break
 
                 status = "通过" if all(s >= target_threshold for s in best_column_scores) else "不通过"
                 if status == "通过": success_count += 1
@@ -109,7 +120,9 @@ class DataProcessor:
                 results.append(search_cell_values + match_cell_values + best_column_scores + [status, best_msg])
             
             except Exception as e:
-                err_row = search_cell_values + match_cell_values + [0]*len(match_cols) + ["异常", str(e)]
+                err_row = (search_cell_values if 'search_cell_values' in locals() else []) + \
+                          (match_cell_values if 'match_cell_values' in locals() else []) + \
+                          [0]*len(match_cols) + ["异常", str(e)]
                 results.append(err_row)
                 fail_count += 1
 
@@ -119,6 +132,10 @@ class DataProcessor:
 
     @staticmethod
     def save_styled_excel(search_count, match_count, columns, data, output_path, threshold=80):
+        from openpyxl import Workbook
+        from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
+        from openpyxl.utils import get_column_letter
+        
         wb = Workbook()
         ws = wb.active
         ws.title = "匹配结果"

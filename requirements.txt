@@ -1,0 +1,19 @@
+# 基础 GUI 框架
+customtkinter
+
+# 数据处理与 Excel 支持
+pandas
+openpyxl
+
+# 飞书官方 SDK
+lark-oapi
+
+# 模糊匹配算法 (优先使用快速的 rapidfuzz)
+rapidfuzz
+fuzzywuzzy
+python-Levenshtein
+
+# UI 增强组件
+tkcalendar
+babel
+windnd
