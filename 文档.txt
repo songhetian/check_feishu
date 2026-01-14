@@ -1,0 +1,61 @@
+我需要开发一个检测飞书聊天记录的功能 使用python和CustomTkinter开发一个桌面软件
+1.能够拖拉表格文件 支持多格式 xlsx csv xls  之后会出现查找信息 这是一个可以选择列的功能  比如输入A就是获取A列的内容    再之后有一个可以自定义添加是列输入框标识要匹配的内容 选择是否去除表头或者从第一行开始 返回的格式已行为单位 {查找列的内容:[匹配行1内容,匹配行1内容]}
+3.通过飞书api调用查询聊天记录的结构 因为接口需要秒级的时间戳 所以需要输入开始时间和结束时间 转换成秒级时间戳 如果不填则默认全部  飞书的获取聊天信息的地址是 	
+https://open.feishu.cn/open-apis/im/v1/messages GET 方式 参数在文件中设置必填参数有 
+请求头
+Authorization="t-g1041eaVOALDCDTJZMI5KUW43SSIZPTEAUANEUWD"
+
+
+查询参数
+必填
+container_id_type = "chat"
+container_id = "oc_20de65b88026d417c0a44a907a4a78b8"
+可选参数
+start_time 秒级时间戳
+end_time  秒级时间戳
+page_size 每页显示数量
+page_token 下一页的凭据 会再返回的结果中 如果有这个值就有下一页
+
+返回的结果类型
+
+
+{
+  "code": 0,
+  "data": {
+    "has_more": true,
+    "items": [
+      {
+        "body": {
+          "content": "{\"text\":\"官旗==284217566308==音箱==王蕾 13156318821 山东威海市荣成市崖头街道姜郡府32号楼103\"}"
+        },
+        "chat_id": "oc_20de65b88026d417c0a44a907a4a78b8",
+        "create_time": "1699955031050",
+        "deleted": false,
+        "message_id": "om_x100b9a005ba314300f3da25d073634b",
+        "msg_type": "text",
+        "sender": {
+          "id": "ou_5ac824220aa0dfa70047369c42a49039",
+          "id_type": "open_id",
+          "sender_type": "user",
+          "tenant_key": "17dba90a5c59d740"
+        },
+        "update_time": "1699955031050",
+        "updated": false
+      }
+    ],
+    "page_token": "4cXSlmN7uFAnWWU5yfIGMJG0sWv6m3GswUSMi71mzmG0GbwdpuKTwNVi4-oF3OFfi2W7-M9y4wHRfo8g-crINyHW2-0MOiC_ImRTRQUBP5TUSOwznYhUaIg6gHMyg6zI"
+  },
+  "msg": "success"
+}
+
+根据返回消息判断是否成功
+获取返回结果中 content下的text 只获取内部的内容
+page_token 作为下一页的依据
+把所有的text内容写入到结果列表中
+
+4.遍历excel的输出结果  从飞书列表中查找包含查询列内容的 飞书内容  然后一次和匹配列的列表进行对比 可以设置一个匹配阈值  如果每个值都能够和飞书内容列达到飞书内容列的阈值则表示改内容完成匹配
+如果没有完成 则需要把所以的未匹配的数据写入到错误列表中存入[查询列内容,未匹配的查询列内容,飞书内容] 未匹配的查询列内容可能是多个
+5.把错误列表写入到excel到并生成一个文件 发送提示框 
+
+
+

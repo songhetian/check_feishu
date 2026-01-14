@@ -1,0 +1,17 @@
+ 1. 找到 "Console Window" (控制台窗口) 栏目
+  在界面上你会看到两个大按钮：
+   * Console Based: 运行时会带一个黑色的命令行窗口（不推荐）。
+   * Window Based: 请选择这一项。它对应的就是 --noconsole 或 --windowed，运行程序时只会出现你的软件界面，不会有黑窗口。
+
+  2. 其他关键设置检查
+  既然没有看到命令行参数，说明您是在用 UI 界面。请确保以下几点也勾选了：
+
+   * One Directory: 选择这一项（单目录模式）。
+   * Advanced (高级) -> 找到 collect-all:
+       * 在输入框里填入 customtkinter。
+       * 再点一次加号，填入 tkcalendar。
+       * 再点一次加号，填入 babel。
+
+  3. 如果您想确认参数
+  在 auto-py-to-exe 界面的最下方，有一个 "Current Command" (当前命令)。
+  如果您选对了 "Window Based"，你会发现命令里出现了 --noconsole 或 -w。

@@ -1,0 +1,6 @@
+{
+    "search_col": "订单号",
+    "match_cols": "省,市,区,街道,详细地址",
+    "filter_kws": "赠品",
+    "threshold": 80
+}
